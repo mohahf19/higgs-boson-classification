@@ -133,3 +133,4 @@ data/*.csv
 
 #DS_Store
 .DS_Store
+workspace.code-workspace

@@ -21,7 +21,7 @@ def gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose =
     ws = [initial_w]
     losses = []
     w = initial_w
-    for n_iter in range(max_iters):
+    for iter in range(max_iters):
         # ***************************************************
         # compute gradient and loss
         # ***************************************************
@@ -33,9 +33,8 @@ def gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose =
         # store w and loss
         ws.append(w)
         losses.append(loss)
-        if verbose:
-            print("Gradient Descent({bi}/{ti}): loss={l}, w0={w0}, w1={w1}".format(
-                bi=n_iter, ti=max_iters - 1, l=loss, w0=w[0], w1=w[1]))
+        if verbose and iter % 100 == 0:
+            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
 
     return losses, ws
 
@@ -50,7 +49,7 @@ def stochastic_gradient_descent_least_squares(y, tx, initial_w, batch_size, max_
     """Stochastic gradient descent algorithm."""
     ws, losses = [initial_w], []
     w = initial_w
-    for n_iter in range(max_iters):
+    for iter in range(max_iters):
         # get the batch
         indices = np.random.choice(tx.shape[0], batch_size)
         ybatch, xbatch = y[indices], tx[indices,:]
@@ -61,9 +60,8 @@ def stochastic_gradient_descent_least_squares(y, tx, initial_w, batch_size, max_
         # store w and loss
         losses.append(loss)
         ws.append(w)
-        if verbose:
-            print("Gradient Descent({bi}/{ti}): loss={l}, w0={w0}, w1={w1}".format(
-                  bi=n_iter, ti=max_iters - 1, l=loss, w0=w[0], w1=w[1]))
+        if verbose and iter % 100 == 0:
+            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
     return losses, ws
 
 
@@ -108,5 +106,86 @@ def ridge_regression(y, tx, lambda_, lstsq = False):
     return w, mse
 
 """Logistic regression (GD or SGD)"""
+def sigmoid(t):
+    """apply the sigmoid function on t."""
+    return 1 / (1 + np.exp(-t))
+
+def calculate_loss_nll(y, tx, w):
+    """compute the loss: negative log likelihood."""
+    p = tx @ w
+    return -(y * np.log(sigmoid(p)) + (1 - y) * np.log(1 - sigmoid(p))).sum()
+
+def calculate_gradient_nll(y, tx, w):
+    """compute the gradient of loss."""
+    return tx.T @ (sigmoid(tx @ w) - y)   
+
+def learning_by_gradient_descent_nll(y, tx, w, gamma):
+    """
+    Do one step of gradient descent using logistic regression.
+    Return the loss and the updated w.
+    """
+    # ***************************************************
+    # compute the loss
+    # ***************************************************
+    loss = calculate_loss_nll(y, tx, w)
+    # ***************************************************
+    # compute the gradient
+    # ***************************************************
+    grad = calculate_gradient_nll(y, tx, w)
+    # ***************************************************
+    # update w
+    # ***************************************************
+    w = w - gamma * grad
+    return loss, w
+
+def logistic_regression(y, tx, initial_w, max_iters, gamma, verbose = False):
+    ws = [initial_w]
+    losses = []
+    w = initial_w
+    for iter in range(max_iters):
+        # ***************************************************
+        # compute gradient and loss
+        # ***************************************************
+        loss, grad = calculate_loss_nll(y, tx, w), calculate_gradient_nll(y, tx, w)
+        # ***************************************************
+        # update w by gradient
+        # ***************************************************
+        w = w - gamma * grad
+        # store w and loss
+        ws.append(w)
+        losses.append(loss)
+        if verbose and (iter % 100 == 0):
+            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
+    return ws[-1], losses[-1]
+
 
 """Regularized logistic regression (GD or SGD)"""
+def logistic_regression_pen_calculation(y, tx, w, lambda_):
+    """return the loss, gradient"""
+    # ***************************************************
+    # INSERT YOUR CODE HERE
+    # return loss, gradient, and Hessian: TODO
+    # ***************************************************
+    loss = calculate_loss_nll(y, tx, w) + (lambda_ * (np.linalg.norm(w)**2))
+    grad = calculate_gradient_nll(y, tx, w) + (2 * lambda_ * w.T)
+    return loss, grad
+
+def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False):
+    ws = [initial_w]
+    losses = []
+    w = initial_w
+    for iter in range(max_iters):
+        # ***************************************************
+        # compute gradient and loss
+        # ***************************************************
+        loss, grad = logistic_regression_pen_calculation(y, tx, w, lambda_)
+        # ***************************************************
+        # update w by gradient
+        # ***************************************************
+        w = w - gamma * grad
+        # store w and loss
+        ws.append(w)
+        losses.append(loss)
+        if verbose and (iter % 100 == 0):
+            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
+    return ws[-1], losses[-1]

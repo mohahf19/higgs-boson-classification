@@ -30,7 +30,6 @@ def gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose =
         # update w by gradient
         # ***************************************************
         w = w - gamma * grad
-        print(w)
         # store w and loss
         ws.append(w)
         losses.append(loss)
@@ -75,19 +74,23 @@ def least_squares_SGD(y, tx, initial_w, max_iters, gamma):
 
 """Least squares (normal eq.)"""
 
-def least_squares(y, tx):
+def least_squares(y, tx, lstsq = False):
     """Returns the solution w* = argmin_w ||y-Xw||^2 with the loss"""
     # we will use np.linalg.solve to find a good, numerically stable solution
     A = tx.T @ tx
     b = tx.T @ y
     # now we want to find w that solves Aw = b
-    w = np.linalg.solve(A, b)
+    if lstsq:
+        w, residuals, rank, s = np.linalg.lstsq(A, b, rcond=None)
+    else:
+        w = np.linalg.solve(A, b)
+
     mse = compute_loss(y, tx, w)
     return w, mse
 
 
 """Ridge regression (normal eq.)"""
-def ridge_regression(y, tx, lambda_):
+def ridge_regression(y, tx, lambda_, lstsq = False):
     """Returns the solution w* = argmin_w ||y-Xw||^2 + lambda ||w||^2 with the loss"""
 
     # ***************************************************
@@ -96,7 +99,11 @@ def ridge_regression(y, tx, lambda_):
     N, p = tx.shape
     A = (tx.T @ tx) + (2*N*lambda_ * np.eye(p))
     b = tx.T @ y
-    w = np.linalg.solve(A, b)
+    
+    if lstsq:
+        w, residuals, rank, s = np.linalg.lstsq(A, b, rcond=None)
+    else:
+        w = np.linalg.solve(A, b)  
     mse = compute_loss(y, tx, w)
     return w, mse
 

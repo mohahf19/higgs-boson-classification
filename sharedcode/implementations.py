@@ -33,13 +33,13 @@ def gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose =
         # store w and loss
         ws.append(w)
         losses.append(loss)
-        if verbose and iter % 100 == 0:
+        if verbose and (iter % 100 == 0):
             print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
 
     return losses, ws
 
-def least_squares_GD(y, tx, initial_w, max_iters, gamma):
-    losses, ws = gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma)
+def least_squares_GD(y, tx, initial_w, max_iters, gamma, verbose = False):
+    losses, ws = gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose = verbose)
     return ws[-1], losses[-1]
 
 
@@ -65,9 +65,8 @@ def stochastic_gradient_descent_least_squares(y, tx, initial_w, batch_size, max_
     return losses, ws
 
 
-def least_squares_SGD(y, tx, initial_w, max_iters, gamma):
-    batch_size = 1
-    losses, ws = stochastic_gradient_descent_least_squares(y, tx, initial_w, batch_size, max_iters, gamma)
+def least_squares_SGD(y, tx, initial_w, max_iters, gamma, batch_size = 1, verbose = False):
+    losses, ws = stochastic_gradient_descent_least_squares(y, tx, initial_w, batch_size, max_iters, gamma, verbose = verbose)
     return ws[-1], losses[-1]
 
 """Least squares (normal eq.)"""

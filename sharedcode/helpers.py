@@ -75,3 +75,8 @@ def get_predictions(tx, w):
     preds[preds > 0.5] = 1
     preds[preds <= 0.5] = 0 
     return preds
+
+def get_predictions_for_submission(tx, w):
+    preds = get_predictions(tx, w)
+    preds[preds == 0] = -1
+    return preds

@@ -159,7 +159,7 @@ def logistic_regression(y, tx, initial_w, max_iters, gamma, verbose = False):
 
 
 """Regularized logistic regression (GD or SGD)"""
-def logistic_regression_pen_calculation(y, tx, w, lambda_):
+def logistic_regression_l2pen_calculation(y, tx, w, lambda_):
     """return the loss, gradient"""
     # ***************************************************
     # INSERT YOUR CODE HERE
@@ -169,7 +169,21 @@ def logistic_regression_pen_calculation(y, tx, w, lambda_):
     grad = calculate_gradient_nll(y, tx, w) + (2 * lambda_ * w.T)
     return loss, grad
 
-def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False):
+def logistic_regression_l1pen_calculation(y, tx, w, lambda_):
+    """return the loss, gradient"""
+    # ***************************************************
+    # INSERT YOUR CODE HERE
+    # return loss, gradient, and Hessian: TODO
+    # ***************************************************
+    loss = calculate_loss_nll(y, tx, w) + (lambda_ * (np.linalg.norm(w, ord=1)))
+    g = 0 * w
+    g[w > 0] = 1
+    g[w < 0] = -1
+    grad = calculate_gradient_nll(y, tx, w) + (lambda_ * g.T)
+    return loss, grad
+
+
+def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False, reg='l2'):
     ws = [initial_w]
     losses = []
     w = initial_w
@@ -177,7 +191,10 @@ def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose
         # ***************************************************
         # compute gradient and loss
         # ***************************************************
-        loss, grad = logistic_regression_pen_calculation(y, tx, w, lambda_)
+        if reg is 'l1':
+            loss, grad = logistic_regression_l1pen_calculation(y, tx, w, lambda_)
+        else:
+            loss, grad = logistic_regression_l2pen_calculation(y, tx, w, lambda_)
         # ***************************************************
         # update w by gradient
         # ***************************************************

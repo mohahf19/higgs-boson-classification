@@ -191,7 +191,7 @@ def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose
         # ***************************************************
         # compute gradient and loss
         # ***************************************************
-        if reg is 'l1':
+        if reg == 'l1':
             loss, grad = logistic_regression_l1pen_calculation(y, tx, w, lambda_)
         else:
             loss, grad = logistic_regression_l2pen_calculation(y, tx, w, lambda_)

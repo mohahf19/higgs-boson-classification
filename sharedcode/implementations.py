@@ -183,9 +183,32 @@ def logistic_regression_l1pen_calculation(y, tx, w, lambda_):
     return loss, grad
 
 
+#def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False, reg='l2'):
+#    ws = [initial_w]
+#    losses = []
+#    w = initial_w
+#    for iter in range(max_iters):
+#        # ***************************************************
+#        # compute gradient and loss
+#        # ***************************************************
+#        if reg == 'l1':
+#            loss, grad = logistic_regression_l1pen_calculation(y, tx, w, lambda_)
+#        else:
+#            loss, grad = logistic_regression_l2pen_calculation(y, tx, w, lambda_)
+#        # ***************************************************
+#        # update w by gradient
+#        # ***************************************************
+#        w = w - gamma * grad
+#        # store w and loss
+#        ws.append(w)
+#        losses.append(loss)
+#        if verbose and (iter % 100 == 0):
+#            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
+#    return ws[-1], losses[-1]
+
 def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False, reg='l2'):
-    ws = [initial_w]
-    losses = []
+    #ws = [initial_w]
+    #losses = []
     w = initial_w
     for iter in range(max_iters):
         # ***************************************************
@@ -200,8 +223,9 @@ def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose
         # ***************************************************
         w = w - gamma * grad
         # store w and loss
-        ws.append(w)
-        losses.append(loss)
-        if verbose and (iter % 100 == 0):
-            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
-    return ws[-1], losses[-1]
+        #ws.append(w)
+        #losses.append(loss)
+        #if verbose and (iter % 100 == 0):
+        #   print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
+    #return ws[-1], losses[-1]
+    return w, loss

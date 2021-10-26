@@ -216,7 +216,7 @@ def train_on_categs(y, x, jet_id):
 
         # train logsitic regression
 
-        max_iters = 2000
+        max_iters = 5000
         gamma = 1e-7
         lambda_ = 0
         wz = np.zeros(tx.shape[1])

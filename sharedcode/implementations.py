@@ -206,7 +206,7 @@ def logistic_regression_l1pen_calculation(y, tx, w, lambda_):
 #            print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
 #    return ws[-1], losses[-1]
 
-def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False, reg='l2'):
+def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose = False, reg='l2', freq = 500):
     #ws = [initial_w]
     #losses = []
     w = initial_w
@@ -225,7 +225,7 @@ def reg_logistic_regression(y, tx, lambda_, initial_w, max_iters, gamma, verbose
         # store w and loss
         #ws.append(w)
         #losses.append(loss)
-        #if verbose and (iter % 100 == 0):
-        #   print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
+        if verbose and (iter % freq == 0):
+           print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
     #return ws[-1], losses[-1]
     return w, loss

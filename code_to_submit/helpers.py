@@ -65,7 +65,7 @@ def accuracy_metric(y, ypred):
     return (y == ypred).sum() / len(y)
 
 def get_accuracy(y,x,w):
-    preds = sigmoid(x@w)>0.5
+    preds=get_preds(x,w)
     return 1-((y-preds)**2).sum()/len(y)
 
 def get_confusion_matrix(y, x, w):
@@ -73,7 +73,7 @@ def get_confusion_matrix(y, x, w):
     true_pos = (np.where(y==1, 1, 0)*np.where(preds==1, 1, 0)).sum()
     true_neg = (np.where(y==0, 1, 0)*np.where(preds==0, 1, 0)).sum()
     false_pos = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
-    false_neg = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
+    false_neg = (np.where(y==1, 1, 0)*np.where(preds==0, 1, 0)).sum()
     return [[true_pos, false_pos], [false_neg, true_neg]]
 
 
@@ -82,7 +82,7 @@ def augment(function, tX, tx, order = 0, sel_features = []):
     function is one of [1, x, log, sin, cos, tan, sinh, cosh, tanh, exp]
     tX is matrix to apply function to
     tx is matrix to append result to
-    order is the power to put the function to 
+    order is the power to put the function to
     note: if trigonometric then order changes the period
     """
     if function == '1':
@@ -132,7 +132,7 @@ def augment_dataset(x, trig_degree, poly_degree, log, inv, sel_features = [], ve
         logger(tx)
         tx = augment('sin', tX, tx, j)
         tx = augment('cos', tX, tx, j)
-    
+
     # Polynomial expansion
     for j in range(2, poly_degree + 1):
         logger(tx)
@@ -294,3 +294,16 @@ def gen_pairs(l):
         for j in range(i+1, n):
             pairs.append((l[i], l[j]))
     return pairs
+def create_csv_submission(ids, y_pred, name):
+    """
+    Creates an output file in .csv format for submission to Kaggle or AIcrowd
+    Arguments: ids (event ids associated with each prediction)
+               y_pred (predicted class labels)
+               name (string name of .csv output file to be created)
+    """
+    with open(name, 'w', newline='') as csvfile:
+        fieldnames = ['Id', 'Prediction']
+        writer = csv.DictWriter(csvfile, delimiter=",", fieldnames=fieldnames)
+        writer.writeheader()
+        for r1, r2 in zip(ids, y_pred):
+            writer.writerow({'Id':int(r1),'Prediction':int(r2)})

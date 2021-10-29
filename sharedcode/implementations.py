@@ -35,7 +35,6 @@ def gradient_descent_least_squares(y, tx, initial_w, max_iters, gamma, verbose =
         losses.append(loss)
         if verbose and (iter % 100 == 0):
             print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
-
     return losses, ws
 
 def least_squares_GD(y, tx, initial_w, max_iters, gamma, verbose = False):
@@ -106,7 +105,7 @@ def ridge_regression(y, tx, lambda_, lstsq = False):
 
 """Logistic regression (GD or SGD)"""
 def sigmoid(t):
-    """apply the sigmoid function on t."""
+    """Apply the sigmoid function on t."""
     return 1 / (1 + np.exp(-t))
 
 def calculate_loss_nll(y, tx, w):

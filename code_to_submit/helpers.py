@@ -53,8 +53,11 @@ def sigmoid(t):
     "calculate sigmoid"
     return 1/(1+np.exp(-t))
 
+def get_preds(x,w):
+    return (sigmoid(x@w)>0.5).astype('int')
+
 def get_accuracy(y,x,w):
-    preds=sigmoid(x@w)>0.5
+    preds=get_preds(x,w)
     return 1-((y-preds)**2).sum()/len(y)
 
 def get_confusion_matrix(y, x, w):
@@ -64,3 +67,17 @@ def get_confusion_matrix(y, x, w):
     false_pos = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
     false_neg = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
     return [[true_pos, false_pos], [false_neg, true_neg]]
+
+def create_csv_submission(ids, y_pred, name):
+    """
+    Creates an output file in .csv format for submission to Kaggle or AIcrowd
+    Arguments: ids (event ids associated with each prediction)
+               y_pred (predicted class labels)
+               name (string name of .csv output file to be created)
+    """
+    with open(name, 'w', newline='') as csvfile:
+        fieldnames = ['Id', 'Prediction']
+        writer = csv.DictWriter(csvfile, delimiter=",", fieldnames=fieldnames)
+        writer.writeheader()
+        for r1, r2 in zip(ids, y_pred):
+            writer.writerow({'Id':int(r1),'Prediction':int(r2)})

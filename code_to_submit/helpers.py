@@ -1,5 +1,6 @@
+from os import XATTR_CREATE
 import numpy as np
-from implementations import sigmoid
+from implementations import sigmoid, logistic_regression
 
 def load_csv_data(data_path, sub_sample=False, zero_one = False):
     """Loads data and returns y (class labels), tX (features) and ids (event ids)"""
@@ -33,10 +34,20 @@ def shift_and_scale(x, mean, std):
 
 def standardize(x):
     """Standardize the original data set."""
+    # if there are inf/nan values from augmentation, replace them by 0
+    x[np.isnan(x) | np.isinf(x)] = 0
     mean_x = np.mean(x, axis=0)
     x = x - mean_x
     std_x = np.std(x, axis = 0)
+    """
+        If the standard deviatin is 0, then we have a constant column
+        The constant column will be zeroed out by the mean, so we just set
+            its standard deviation to 1 ()
+        Note: sklearn does the same in  _handle_zeros_in_scale
+    """
+    std_x[std_x == 0] = 1
     x = x / std_x
+    # if there are inf/nan values after dividng by std, replace them by 0
     x[np.isnan(x) | np.isinf(x)]= 0
     return x, mean_x, std_x
 
@@ -49,6 +60,9 @@ def build_k_indices(y, k_fold, seed=1):
     k_indices = [indices[k * interval: (k + 1) * interval]
                  for k in range(k_fold)]
     return np.array(k_indices)
+
+def accuracy_metric(y, ypred):
+    return (y == ypred).sum() / len(y)
 
 def get_accuracy(y,x,w):
     preds = sigmoid(x@w)>0.5
@@ -63,7 +77,7 @@ def get_confusion_matrix(y, x, w):
     return [[true_pos, false_pos], [false_neg, true_neg]]
 
 
-def augment(function, tX, tx, order):
+def augment(function, tX, tx, order = 0, sel_features = []):
     """
     function is one of [1, x, log, sin, cos, tan, sinh, cosh, tanh, exp]
     tX is matrix to apply function to
@@ -91,9 +105,18 @@ def augment(function, tX, tx, order):
         app = (np.cos((order)*tX))
     elif function == 'tan':
         app = (np.tan((order)*tX))
+    elif function == 'interaction':
+        if sel_features:
+            t = tx.copy()
+            for pair in gen_pairs(sel_features):
+                i,j = pair
+                t = np.c_[t, tX[:,i]*tX[:,j]]
+            return t
+        else:
+            print('You chose interactions in augmentation. Please pass the selected features as a list too!')
     return np.hstack((tx, app))
 
-def augment_dataset(x, trig_degree, poly_degree, log, inv, verbose = False):
+def augment_dataset(x, trig_degree, poly_degree, log, inv, sel_features = [], verbose = False):
     """Augment with: sin/cos with periods up to trig_degree
                      polynomial expansion up to poly_degree
                      log if log is true
@@ -121,6 +144,153 @@ def augment_dataset(x, trig_degree, poly_degree, log, inv, verbose = False):
     if inv:
         logger(tx)
         tx = augment('x', tX, tx, -1)
+
+    if sel_features:
+        logger(tx)
+        tx = augment('interaction', tX, tx, sel_features = sel_features)
     logger(tx)
 
     return tx
+
+""" Predicts the classes given the matrix tx and weights w
+    Returns an array of predictions based on the optional parameter submission
+    If submission is true, it encodes with {-1,1}. Otherwise, it uses {0,1}
+"""
+def get_predictions(tx, w, submission = False):
+    preds = sigmoid(tx @ w)
+    preds[preds > 0.5] = 1
+    if submission:
+        preds[preds <= 0.5] = -1
+    else:
+        preds[preds <= 0.5] = 0
+    return preds
+
+""" Trains a logistic regression model on each of the four categories
+    The categories are given by PRI_jet_num
+    Returns a 4-tuple of (weights, losses, means, stds, predictions)
+"""
+def train_on_categs(y, x, jet_id, sel_features = []):
+    # separate the datasets by categories
+    categs = x[:, jet_id]
+    n_categs = len(np.unique(categs))
+    datasets = []
+    for i in range(n_categs):
+        datasets.append(np.delete(x[categs == i, ], jet_id, 1))
+
+
+    # train a model on each dataset
+    ws, losses = [], []
+    means, stds = [], []
+    preds = 0 * y
+    for i in range(n_categs):
+        # get the dataset and standardize
+        print('Working on category', i)
+        xtr = datasets[i]
+        n, p = xtr.shape
+
+        # Augment the dataset
+        trig_degree, poly_degree, log, inv = 3, 3, True, True
+
+        augmented_xtr = augment_dataset(xtr,trig_degree, poly_degree, 
+                                        log, inv, verbose = True,
+                                        sel_features = sel_features)
+
+        # Standardize the augmented dataset and save mean/std for predictions
+        xs, x_mean, x_std = standardize(augmented_xtr)
+        means.append(x_mean)
+        stds.append(x_std)
+
+        # Append a ones column
+        tx = np.c_[np.ones(n), xs]
+
+        # get the labels for this dataset only
+        yx = y[categs == i]
+
+        # train logsitic regression
+        max_iters = 5000
+        gamma = 1e-7
+        wz = np.zeros(tx.shape[1])
+
+        w, loss = logistic_regression(
+            yx, tx, wz, max_iters, gamma, verbose=True)
+
+        # predict and save the predictions
+
+        preds[categs == i] = get_predictions(tx, w)
+        ws.append(w)
+        losses.append(loss)
+
+    return ws, losses, means, stds, preds
+
+
+""" Trains the final model on the training dataset
+    The final model splits on DER_mass_transverse_met_lep's median value
+        and then splits again on each category of PRI_jet_num
+    Returns a 4-tuple of weights, losses, means, stds
+"""
+def train_model(y, xtr):
+    jet_id = 22
+    mass_id = 1
+
+    # Split the data based on the median of DER_mass_transverse_met_lep
+    #split_limit = np.median(xtr[:, mass_id])
+    split_limit = 28
+    first_split = xtr[:, mass_id] > split_limit
+    second_split = xtr[:, mass_id] <= split_limit
+
+    first_data, second_data = xtr[first_split,:], xtr[second_split,:]
+
+    datasets = [first_data, second_data]
+    splits = [first_split, second_split]
+
+    preds = 0 * y
+    ws, losses, means, stds = ([] for _ in range(4))
+    sel_features = list(np.random.randint(xtr.shape[1], size=10))
+    print(sel_features)
+
+    for split_indices, split_data in zip(splits, datasets):
+        print('Working on split with number of elements:', sum(split_indices))
+        data_ws, data_losses, data_means, data_stds, data_preds = train_on_categs(
+            y[split_indices], split_data, jet_id)
+        ws.append(data_ws)
+        losses.append(data_losses)
+        means.append(data_means)
+        stds.append(data_stds)
+        preds[split_indices] = data_preds
+    
+    return ws, losses, means, stds, preds
+
+
+""" Predicts the final model on the test set
+    The final model splits on DER_mass_transverse_met_lep'
+        and then splits again on each category of PRI_jet_num
+    Returns a the predictions
+"""
+
+def predict_model(xte, ws, means, stds):
+    jet_id = 22
+    mass_id = 1
+
+    split_limit = 28
+    indices = [xte[:, mass_id] > split_limit,
+               xte[:, mass_id] <= split_limit]
+
+    predictions = 0 * xte[:,0]
+
+    for i, inds in  enumerate(indices):
+        sws = ws[i]
+        smeans = means[i]
+        sstds = stds[i]
+        p = predict_on_categs(xte[inds,:], sws, smeans,
+                              sstds, jet_id)
+        predictions[inds] = p
+    return predictions
+
+
+def gen_pairs(l):
+    n = len(l)
+    pairs = []
+    for i in range(n):
+        for j in range(i+1, n):
+            pairs.append((l[i], l[j]))
+    return pairs

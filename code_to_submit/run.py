@@ -1,7 +1,12 @@
 import numpy as np
-
-from implementations import *
 from helpers import *
+from implementations import *
+import os
+
+"""We are dealing with divide by zeros in our code
+   Hence we are disabling the warning error
+"""
+np.seterr(divide='ignore')
 
 def main():
     """Dataset paths"""
@@ -19,15 +24,24 @@ def main():
     xtr_median = np.nanmedian(xtr, axis=0)
     xtr = np.where(np.isnan(xtr), xtr_median * np.ones(xtr.shape), xtr)
 
-    """Data augmentation"""
-    """Augment with: sin/cos with periods up to trig_degree
-                     polynomial expansion up to poly_degree
-                     log if log is true
-                     1/x if inv is true
-    """
-    trig_degree, poly_degree, log, inv = 3, 3, True, True
-    augmented_xtr = augment_dataset(xtr[:,:29],trig_degree, poly_degree, log, inv, verbose = True)
-    
+    """Training the model"""
+    ws, losses, means, stds, preds = train_model(ytr, xtr)
+    print('accuracy:', accuracy_metric(ytr, preds))
+    sumt = 0
+    for l in losses:
+        sumt += sum(l)
+    print('Loss is:', sumt)
+    exit(0)
+
+    """Load the test set"""
+    _, xte, test_ids = load_csv_data(te_path)
+
+    """Impute test set"""
+    xte[xte == -999] = np.nan
+    xte = np.where(np.isnan(xte), xtr_median * np.ones(xte.shape), xte)
+
+    predictions = predict_model(xte, ws, means, stds)
+
 
 if __name__ == '__main__':
     main()

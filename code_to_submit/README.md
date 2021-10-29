@@ -2,7 +2,7 @@
 Higgs Boson Predictor - for EPFL's CS433 project
 
 List and description of main files
-- run.py creates the csv file of our final predictions using the DS model
+- run.py creates the csv file of our final predictions using the DS model. To run, `cd` to the home directory and run the command `python run.py` from the commandline
 - implementations.py contains the requested functions from the labs
 - data_exploration.ipynb is a jupyter notebook which contains correlation plots, distribution plots and scatterplot grids as detailed in the report
 - class_weights_examination.ipynb is a jupyter notebook which contains the statistics regarding our discussion on class weights in the report

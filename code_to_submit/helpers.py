@@ -66,7 +66,7 @@ def get_confusion_matrix(y, x, w):
     true_pos = (np.where(y==1, 1, 0)*np.where(preds==1, 1, 0)).sum()
     true_neg = (np.where(y==0, 1, 0)*np.where(preds==0, 1, 0)).sum()
     false_pos = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
-    false_neg = (np.where(y==0, 1, 0)*np.where(preds==1, 1, 0)).sum()
+    false_neg = (np.where(y==1, 1, 0)*np.where(preds==0, 1, 0)).sum()
     return [[true_pos, false_pos], [false_neg, true_neg]]
 
 

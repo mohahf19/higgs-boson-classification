@@ -1,5 +1,6 @@
-from os import XATTR_CREATE
+import csv
 import numpy as np
+from numpy.lib import ufunclike
 from implementations import sigmoid, logistic_regression
 
 def load_csv_data(data_path, sub_sample=False, zero_one = False):
@@ -40,7 +41,7 @@ def standardize(x):
     x = x - mean_x
     std_x = np.std(x, axis = 0)
     """
-        If the standard deviatin is 0, then we have a constant column
+        If the standard deviation is 0, then we have a constant column
         The constant column will be zeroed out by the mean, so we just set
             its standard deviation to 1 ()
         Note: sklearn does the same in  _handle_zeros_in_scale
@@ -106,51 +107,73 @@ def augment(function, tX, tx, order = 0, sel_features = []):
     elif function == 'tan':
         app = (np.tan((order)*tX))
     elif function == 'interaction':
+        pairs = gen_pairs(sel_features)
+        app = np.zeros((tx.shape[0], len(pairs)))
         if sel_features:
             t = tx.copy()
-            for pair in gen_pairs(sel_features):
+            for p_ind, pair in enumerate(pairs):
                 i,j = pair
-                t = np.c_[t, tX[:,i]*tX[:,j]]
-            return t
+                app[:, p_ind] = tX[:, i]*tX[:, j]
         else:
             print('You chose interactions in augmentation. Please pass the selected features as a list too!')
-    return np.hstack((tx, app))
+    app, mean, std = standardize(app)
+    return np.hstack((tx, app)), mean, std
 
-def augment_dataset(x, trig_degree, poly_degree, log, inv, sel_features = [], verbose = False):
+def augment_dataset(x, trig_degree, poly_degree, log, inv = False,
+                    verbose=False, sel_features = []):
     """Augment with: sin/cos with periods up to trig_degree
                      polynomial expansion up to poly_degree
                      log if log is true
                      1/x if inv is true
+                     feature interactions of sel_features if passed
     """
     # Define logging function
-    logger = lambda x: verbose and print(x.shape)
+    def logger(x): return verbose and print(x.shape)
     tx = x.copy()
     tX = tx.copy()
+
+    # Define means and stds lists
+    means, stds = [], []
+    print(np.sum(np.mean(tx, axis=0)))
 
     # Trig. functions
     for j in range(1, trig_degree + 1):
         logger(tx)
-        tx = augment('sin', tX, tx, j)
-        tx = augment('cos', tX, tx, j)
+        tx, mean, std = augment('sin', tX, tx, j)
+        means.append(mean)
+        stds.append(std)
+        tx, mean, std = augment('cos', tX, tx, j)
+        means.append(mean)
+        stds.append(std)
 
     # Polynomial expansion
     for j in range(2, poly_degree + 1):
         logger(tx)
-        tx = augment('x', tX, tx, j)
+        tx, mean, std = augment('x', tX, tx, j)
+        means.append(mean)
+        stds.append(std)
 
     if log:
         logger(tx)
-        tx = augment('log', tX, tx, 1)
+        tx, mean, std = augment('log', tX, tx, 1)
+        means.append(mean)
+        stds.append(std)
+
     if inv:
         logger(tx)
-        tx = augment('x', tX, tx, -1)
+        tx, mean, std = augment('x', tX, tx, -1)
+        means.append(mean)
+        stds.append(std)
 
     if sel_features:
         logger(tx)
-        tx = augment('interaction', tX, tx, sel_features = sel_features)
+        tx, mean, std = augment('interaction', tX, tx, sel_features=sel_features)
+        means.append(mean)
+        stds.append(std)
+    
     logger(tx)
 
-    return tx
+    return tx, means, stds
 
 """ Predicts the classes given the matrix tx and weights w
     Returns an array of predictions based on the optional parameter submission
@@ -170,57 +193,67 @@ def get_predictions(tx, w, submission = False):
     Returns a 4-tuple of (weights, losses, means, stds, predictions)
 """
 def train_on_categs(y, x, jet_id, sel_features = []):
-    # separate the datasets by categories
-    categs = x[:, jet_id]
-    n_categs = len(np.unique(categs))
-    datasets = []
-    for i in range(n_categs):
-        datasets.append(np.delete(x[categs == i, ], jet_id, 1))
+        # separate the datasets by categories
+        categs = x[:, jet_id]
+        n_categs = len(np.unique(categs))
+        datasets = []
+        for i in range(n_categs):
+            datasets.append(np.delete(x[categs == i, ], jet_id, 1))
 
+        # train a model on each dataset
+        ws, losses = [], []
+        means, stds = [], []
+        preds = 0 * y
+        for i in range(n_categs):
+            categ_means = []
+            categ_stds = []
+            # get the dataset and standardize
+            print('Working on category', i)
+            xtr = datasets[i]
+            n, p = xtr.shape
 
-    # train a model on each dataset
-    ws, losses = [], []
-    means, stds = [], []
-    preds = 0 * y
-    for i in range(n_categs):
-        # get the dataset and standardize
-        print('Working on category', i)
-        xtr = datasets[i]
-        n, p = xtr.shape
+            # Augment the dataset
+            trig_degree, poly_degree, log, inv = 3, 3, True, False
+            
+            print('Augment/stand. at the same time')
+            xs, first_mean, first_std = standardize(xtr)
+            categ_means.append(first_mean)
+            categ_stds.append(first_std)
 
-        # Augment the dataset
-        trig_degree, poly_degree, log, inv = 3, 3, True, True
+            xs, x_mean, x_std = augment_dataset(xs,trig_degree, poly_degree,
+                                            log, inv, verbose = True, 
+                                            sel_features = sel_features)
 
-        augmented_xtr = augment_dataset(xtr,trig_degree, poly_degree, 
-                                        log, inv, verbose = True,
-                                        sel_features = sel_features)
+            print('mean sum is', np.sum(np.mean(xs, axis=0)))
+            # Standardize the augmented dataset and save mean/std for predictions
+            # xs, x_mean, x_std = standardize(augmented_xtr)
+            categ_means.append(x_mean)
+            categ_stds.append(x_std)
 
-        # Standardize the augmented dataset and save mean/std for predictions
-        xs, x_mean, x_std = standardize(augmented_xtr)
-        means.append(x_mean)
-        stds.append(x_std)
+            # Append a ones column
+            tx = np.c_[np.ones(n), xs]
 
-        # Append a ones column
-        tx = np.c_[np.ones(n), xs]
+            means.append(categ_means)
+            stds.append(categ_stds)
 
-        # get the labels for this dataset only
-        yx = y[categs == i]
+            # get the labels for this dataset only
+            yx = y[categs == i]
 
-        # train logsitic regression
-        max_iters = 5000
-        gamma = 1e-7
-        wz = np.zeros(tx.shape[1])
+            # train logsitic regression
+            max_iters = 10000
+            gamma = 1e-7
+            wz = np.zeros(tx.shape[1])
 
-        w, loss = logistic_regression(
-            yx, tx, wz, max_iters, gamma, verbose=True)
+            w, loss = logistic_regression(
+                yx, tx, wz, max_iters, gamma, verbose=True)
 
-        # predict and save the predictions
+            # predict and save the predictions
 
-        preds[categs == i] = get_predictions(tx, w)
-        ws.append(w)
-        losses.append(loss)
+            preds[categs == i] = get_predictions(tx, w)
+            ws.append(w)
+            losses.append(loss)
 
-    return ws, losses, means, stds, preds
+        return ws, losses, means, stds, preds
 
 
 """ Trains the final model on the training dataset
@@ -245,13 +278,17 @@ def train_model(y, xtr):
 
     preds = 0 * y
     ws, losses, means, stds = ([] for _ in range(4))
-    sel_features = list(np.random.randint(xtr.shape[1], size=10))
+    # select 10 random features
+    p = xtr.shape[1]-1
+    feature_inds = np.arange(p)
+    # np.random.shuffle(feature_inds)
+    sel_features = list(feature_inds[:p])
     print(sel_features)
 
     for split_indices, split_data in zip(splits, datasets):
         print('Working on split with number of elements:', sum(split_indices))
         data_ws, data_losses, data_means, data_stds, data_preds = train_on_categs(
-            y[split_indices], split_data, jet_id)
+            y[split_indices], split_data, jet_id, sel_features= sel_features)
         ws.append(data_ws)
         losses.append(data_losses)
         means.append(data_means)
@@ -266,7 +303,6 @@ def train_model(y, xtr):
         and then splits again on each category of PRI_jet_num
     Returns a the predictions
 """
-
 def predict_model(xte, ws, means, stds):
     jet_id = 22
     mass_id = 1
@@ -276,16 +312,134 @@ def predict_model(xte, ws, means, stds):
                xte[:, mass_id] <= split_limit]
 
     predictions = 0 * xte[:,0]
+    p = xte.shape[1]-1
+    feature_inds = np.arange(p)
+    # np.random.shuffle(feature_inds)
+    sel_features = list(feature_inds[:p])
+    print(sel_features)
+
 
     for i, inds in  enumerate(indices):
         sws = ws[i]
         smeans = means[i]
         sstds = stds[i]
         p = predict_on_categs(xte[inds,:], sws, smeans,
-                              sstds, jet_id)
+                              sstds, jet_id, sel_features = sel_features)
         predictions[inds] = p
     return predictions
 
+
+def augment_on_test(function, tX, tx, mean, std, order=0, sel_features=[]):
+    """
+    function is one of [1, x, log, sin, cos, tan, sinh, cosh, tanh, exp]
+    tX is matrix to apply function to
+    tx is matrix to append result to
+    order is the power to put the function to
+    note: if trigonometric then order changes the period
+    """
+    if function == '1':
+        return np.hstack((np.ones((tx.shape[0], 1)), tx))
+    elif function == 'x':
+        app = tX**(order)
+    elif function == 'log':
+        app = (np.log(np.abs(tX)))**(order)
+    elif function == 'exp':
+        app = (np.exp(tX))**(order)
+    elif function == 'sinh':
+        app = (np.sinh(tX))**(order)
+    elif function == 'cosh':
+        app = (np.cosh(tX))**(order)
+    elif function == 'tanh':
+        app = (np.tanh(tX))**(order)
+    elif function == 'sin':
+        app = (np.sin((order)*tX))
+    elif function == 'cos':
+        app = (np.cos((order)*tX))
+    elif function == 'tan':
+        app = (np.tan((order)*tX))
+    elif function == 'interaction':
+        pairs = gen_pairs(sel_features)
+        app = np.zeros((tx.shape[0], len(pairs)))
+        if sel_features:
+            t = tx.copy()
+            for p_ind, pair in enumerate(pairs):
+                i, j = pair
+                app[:, p_ind] = tX[:, i]*tX[:, j]
+        else:
+            print(
+                'You chose interactions in augmentation. Please pass the selected features as a list too!')
+    app = shift_and_scale(app, mean, std)
+    return np.hstack((tx, app))
+
+
+def augment_dataset_test(x, means, stds, trig_degree, poly_degree, log, inv=False,
+                         verbose=False, sel_features = []):
+    def logger(x): return verbose and print(x.shape)
+    tx = x.copy()
+    tX = tx.copy()
+    ctr = 0
+
+    for j in range(1, trig_degree + 1):
+        logger(tx)
+        tx = augment_on_test('sin', tX, tx, means[ctr], stds[ctr], order = j)
+        ctr += 1
+        tx = augment_on_test('cos', tX, tx, means[ctr], stds[ctr], order=j)
+        ctr +=1 
+    
+    for j in range(2, poly_degree + 1):
+        logger(tx)
+        tx = augment_on_test('x', tX, tx, means[ctr], stds[ctr], order=j)
+        ctr += 1
+
+    if log:
+        logger(tx)
+        tx = augment_on_test('log', tX, tx, means[ctr], stds[ctr], order=1)
+        ctr += 1
+
+    if inv:
+        logger(tx)
+        tx = augment_on_test('x', tX, tx, means[ctr], stds[ctr], order=-1)
+        ctr += 1
+
+    if sel_features:
+        logger(tx)
+        tx = augment_on_test('interaction', tX, tx, means[ctr], stds[ctr], sel_features=sel_features)
+        ctr += 1
+    
+    print('final counter:', ctr)
+    
+    logger(tx)
+    return tx
+
+
+    
+def predict_on_categs(x, ws, means, stds, jet_id, sel_features = []):
+    categs = x[:, jet_id]
+    n_categs = len(np.unique(categs))
+    print('There are {} categories'.format(n_categs))
+    n,p = x.shape
+    print('Shape of input:', n, p)
+    preds = - np.ones(n)
+    for i in range(n_categs):
+        print('Working on category', i, 'which has', sum(categs == i))
+        xte = np.delete(x[categs == i, ], jet_id, 1)
+        dmean, dstd = means[i][0], stds[i][0]
+        aug_means, aug_stds = means[i][1], stds[i][1]
+
+        # scale and shift the original dataset
+        xs = shift_and_scale(xte, dmean, dstd)
+        trig_degree, poly_degree, log= 3, 3, True
+
+        tx = augment_dataset_test(xs, aug_means, aug_stds, trig_degree, poly_degree,
+                                  log, verbose=True,
+                                  sel_features=sel_features)
+        tx = np.c_[np.ones(tx.shape[0]), tx]
+
+        w = ws[i]
+        print('Predicting with:', tx.shape, w.shape)
+        preds_categs = get_predictions(tx, w, submission = True)
+        preds[categs==i] = preds_categs
+    return preds
 
 def gen_pairs(l):
     n = len(l)
@@ -294,6 +448,8 @@ def gen_pairs(l):
         for j in range(i+1, n):
             pairs.append((l[i], l[j]))
     return pairs
+
+
 def create_csv_submission(ids, y_pred, name):
     """
     Creates an output file in .csv format for submission to Kaggle or AIcrowd

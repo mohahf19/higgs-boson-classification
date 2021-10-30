@@ -11,10 +11,10 @@ np.seterr(divide='ignore')
 def main():
     """Dataset paths"""
     # Training path
-    tr_path = '../data/train.csv'
+    tr_path = 'data/train.csv'
 
     # Test path
-    te_path = '../data/test.csv'
+    te_path = 'data/test.csv'
 
     """Start by loading the datasets"""
     ytr, xtr, _ = load_csv_data(tr_path, zero_one = True)
@@ -31,7 +31,6 @@ def main():
     for l in losses:
         sumt += sum(l)
     print('Loss is:', sumt)
-    exit(0)
 
     """Load the test set"""
     _, xte, test_ids = load_csv_data(te_path)
@@ -42,6 +41,7 @@ def main():
 
     predictions = predict_model(xte, ws, means, stds)
 
+    create_csv_submission(test_ids, predictions, 'code_to_submit/submissions/test.csv')
 
 if __name__ == '__main__':
     main()

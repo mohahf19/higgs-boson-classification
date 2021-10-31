@@ -191,7 +191,9 @@ def get_predictions(tx, w, submission = False):
     The categories are given by PRI_jet_num
     Returns a 4-tuple of (weights, losses, means, stds, predictions)
 """
-def train_on_categs(y, x, jet_id, sel_features = []):
+
+
+def train_on_categs(y, x, jet_id, sel_features=[], feature_augmentation=True):
         # separate the datasets by categories
         categs = x[:, jet_id]
         n_categs = len(np.unique(categs))
@@ -210,22 +212,23 @@ def train_on_categs(y, x, jet_id, sel_features = []):
             # print('Working on category', i)
             xtr = datasets[i]
             n, p = xtr.shape
-
-            # Augment the dataset
-            trig_degree, poly_degree, log, inv = 3, 3, True, False
             
             xs, first_mean, first_std = standardize(xtr)
             categ_means.append(first_mean)
             categ_stds.append(first_std)
 
-            xs, x_mean, x_std = augment_dataset(xs,trig_degree, poly_degree,
-                                            log, inv, verbose = False, 
-                                            sel_features = sel_features)
+            # Augment the dataset
+            if feature_augmentation:
+                trig_degree, poly_degree, log, inv = 3, 3, True, False
 
-            # Standardize the augmented dataset and save mean/std for predictions
-            # xs, x_mean, x_std = standardize(augmented_xtr)
-            categ_means.append(x_mean)
-            categ_stds.append(x_std)
+                xs, x_mean, x_std = augment_dataset(xs,trig_degree, poly_degree,
+                                                log, inv, verbose = False, 
+                                                sel_features = sel_features)
+
+                categ_means.append(x_mean)
+                categ_stds.append(x_std)
+            else:
+                print('No augmentation! size is', xs.shape)
 
             # Append a ones column
             tx = np.c_[np.ones(n), xs]
@@ -260,7 +263,7 @@ def train_on_categs(y, x, jet_id, sel_features = []):
         and then splits again on each category of PRI_jet_num
     Returns a 4-tuple of weights, losses, means, stds
 """
-def train_model(y, xtr):
+def train_model(y, xtr, feature_augmentation = True):
     jet_id = 22
     mass_id = 1
 
@@ -286,7 +289,8 @@ def train_model(y, xtr):
     for split_indices, split_data in zip(splits, datasets):
         #print('Working on split with number of elements:', sum(split_indices))
         data_ws, data_losses, data_means, data_stds, data_preds = train_on_categs(
-            y[split_indices], split_data, jet_id, sel_features= sel_features)
+            y[split_indices], split_data, jet_id, sel_features= sel_features,
+            feature_augmentation=feature_augmentation)
         ws.append(data_ws)
         losses.append(data_losses)
         means.append(data_means)
@@ -301,7 +305,9 @@ def train_model(y, xtr):
         and then splits again on each category of PRI_jet_num
     Returns a the predictions
 """
-def predict_model(xte, ws, means, stds):
+
+
+def predict_model(xte, ws, means, stds, feature_augmentation = True):
     jet_id = 22
     mass_id = 1
 
@@ -321,7 +327,8 @@ def predict_model(xte, ws, means, stds):
         smeans = means[i]
         sstds = stds[i]
         p = predict_on_categs(xte[inds,:], sws, smeans,
-                              sstds, jet_id, sel_features = sel_features)
+                              sstds, jet_id, sel_features = sel_features,
+                              feature_augmentation=feature_augmentation)
         predictions[inds] = p
     return predictions
 
@@ -406,8 +413,7 @@ def augment_dataset_test(x, means, stds, trig_degree, poly_degree, log, inv=Fals
     return tx
 
 
-    
-def predict_on_categs(x, ws, means, stds, jet_id, sel_features = []):
+def predict_on_categs(x, ws, means, stds, jet_id, sel_features= [], feature_augmentation = True):
     categs = x[:, jet_id]
     n_categs = len(np.unique(categs))
     n,p = x.shape
@@ -416,16 +422,23 @@ def predict_on_categs(x, ws, means, stds, jet_id, sel_features = []):
         #print('Working on category', i)
         xte = np.delete(x[categs == i, ], jet_id, 1)
         dmean, dstd = means[i][0], stds[i][0]
-        aug_means, aug_stds = means[i][1], stds[i][1]
+        
 
         # scale and shift the original dataset
         xs = shift_and_scale(xte, dmean, dstd)
-        trig_degree, poly_degree, log= 3, 3, True
 
-        tx = augment_dataset_test(xs, aug_means, aug_stds, trig_degree, poly_degree,
-                                  log, verbose=False,
-                                  sel_features=sel_features)
-        tx = np.c_[np.ones(tx.shape[0]), tx]
+        # feature augment
+        if feature_augmentation:
+            aug_means, aug_stds = means[i][1], stds[i][1]
+            trig_degree, poly_degree, log= 3, 3, True
+            xs = augment_dataset_test(xs, aug_means, aug_stds, trig_degree, poly_degree,
+                                    log, verbose=False,
+                                    sel_features=sel_features)
+            print('Augmented! xs size is', xs.shape)
+        else:
+            print('Not augmenting! xs size', xs.shape)
+
+        tx = np.c_[np.ones(xs.shape[0]), xs]
 
         w = ws[i]
         preds_categs = get_predictions(tx, w, submission = True)

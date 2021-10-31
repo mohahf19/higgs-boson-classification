@@ -134,7 +134,6 @@ def augment_dataset(x, trig_degree, poly_degree, log, inv = False,
 
     # Define means and stds lists
     means, stds = [], []
-    print(np.sum(np.mean(tx, axis=0)))
 
     # Trig. functions
     for j in range(1, trig_degree + 1):
@@ -208,23 +207,21 @@ def train_on_categs(y, x, jet_id, sel_features = []):
             categ_means = []
             categ_stds = []
             # get the dataset and standardize
-            print('Working on category', i)
+            # print('Working on category', i)
             xtr = datasets[i]
             n, p = xtr.shape
 
             # Augment the dataset
             trig_degree, poly_degree, log, inv = 3, 3, True, False
             
-            print('Augment/stand. at the same time')
             xs, first_mean, first_std = standardize(xtr)
             categ_means.append(first_mean)
             categ_stds.append(first_std)
 
             xs, x_mean, x_std = augment_dataset(xs,trig_degree, poly_degree,
-                                            log, inv, verbose = True, 
+                                            log, inv, verbose = False, 
                                             sel_features = sel_features)
 
-            print('mean sum is', np.sum(np.mean(xs, axis=0)))
             # Standardize the augmented dataset and save mean/std for predictions
             # xs, x_mean, x_std = standardize(augmented_xtr)
             categ_means.append(x_mean)
@@ -243,9 +240,11 @@ def train_on_categs(y, x, jet_id, sel_features = []):
             max_iters = 10000
             gamma = 1e-7
             wz = np.zeros(tx.shape[1])
-
+            verbose = True
             w, loss = logistic_regression(
-                yx, tx, wz, max_iters, gamma, verbose=True)
+                yx, tx, wz, max_iters, gamma, verbose=verbose)
+
+            verbose and print()
 
             # predict and save the predictions
 
@@ -283,10 +282,9 @@ def train_model(y, xtr):
     feature_inds = np.arange(p)
     # np.random.shuffle(feature_inds)
     sel_features = list(feature_inds[:p])
-    print(sel_features)
 
     for split_indices, split_data in zip(splits, datasets):
-        print('Working on split with number of elements:', sum(split_indices))
+        #print('Working on split with number of elements:', sum(split_indices))
         data_ws, data_losses, data_means, data_stds, data_preds = train_on_categs(
             y[split_indices], split_data, jet_id, sel_features= sel_features)
         ws.append(data_ws)
@@ -316,7 +314,6 @@ def predict_model(xte, ws, means, stds):
     feature_inds = np.arange(p)
     # np.random.shuffle(feature_inds)
     sel_features = list(feature_inds[:p])
-    print(sel_features)
 
 
     for i, inds in  enumerate(indices):
@@ -404,10 +401,7 @@ def augment_dataset_test(x, means, stds, trig_degree, poly_degree, log, inv=Fals
     if sel_features:
         logger(tx)
         tx = augment_on_test('interaction', tX, tx, means[ctr], stds[ctr], sel_features=sel_features)
-        ctr += 1
-    
-    print('final counter:', ctr)
-    
+        ctr += 1    
     logger(tx)
     return tx
 
@@ -416,12 +410,10 @@ def augment_dataset_test(x, means, stds, trig_degree, poly_degree, log, inv=Fals
 def predict_on_categs(x, ws, means, stds, jet_id, sel_features = []):
     categs = x[:, jet_id]
     n_categs = len(np.unique(categs))
-    print('There are {} categories'.format(n_categs))
     n,p = x.shape
-    print('Shape of input:', n, p)
     preds = - np.ones(n)
     for i in range(n_categs):
-        print('Working on category', i, 'which has', sum(categs == i))
+        #print('Working on category', i)
         xte = np.delete(x[categs == i, ], jet_id, 1)
         dmean, dstd = means[i][0], stds[i][0]
         aug_means, aug_stds = means[i][1], stds[i][1]
@@ -431,12 +423,11 @@ def predict_on_categs(x, ws, means, stds, jet_id, sel_features = []):
         trig_degree, poly_degree, log= 3, 3, True
 
         tx = augment_dataset_test(xs, aug_means, aug_stds, trig_degree, poly_degree,
-                                  log, verbose=True,
+                                  log, verbose=False,
                                   sel_features=sel_features)
         tx = np.c_[np.ones(tx.shape[0]), tx]
 
         w = ws[i]
-        print('Predicting with:', tx.shape, w.shape)
         preds_categs = get_predictions(tx, w, submission = True)
         preds[categs==i] = preds_categs
     return preds
@@ -463,3 +454,9 @@ def create_csv_submission(ids, y_pred, name):
         writer.writeheader()
         for r1, r2 in zip(ids, y_pred):
             writer.writerow({'Id':int(r1),'Prediction':int(r2)})
+
+def add_losses(losses):
+    sumt = 0
+    for l in losses:
+        sumt += sum(l)
+    return sumt

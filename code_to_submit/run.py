@@ -24,13 +24,40 @@ def main():
     xtr_median = np.nanmedian(xtr, axis=0)
     xtr = np.where(np.isnan(xtr), xtr_median * np.ones(xtr.shape), xtr)
 
+
+    """Cross validation for accuracy and loss"""
+    num_folds = 4
+    val_accuracies, val_losses = [],[]
+    val_predictions = 0 * ytr
+
+    print('Starting cross validatoion!')
+    indices = build_k_indices(ytr, num_folds)
+    for k in range(num_folds):
+        print('Working on cross-val number', k)
+        val_ind, tr_ind = indices[k, :], np.delete(
+            indices, k, axis=0).flatten()
+        ws, losses, means, stds, preds = train_model(ytr[tr_ind], xtr[tr_ind,:])
+        val_losses.append(add_losses(losses))
+        temp_predictions = predict_model(xtr[val_ind, :], ws, means, stds)
+        temp_predictions[temp_predictions == -1] = 0
+        val_accuracies.append(accuracy_metric(ytr[val_ind], temp_predictions))
+        val_predictions[val_ind] = temp_predictions
+    
+    print('Validation losses:', val_losses)
+    print('Average val. loss:', np.mean(val_losses))
+    print('Validation accuracies:', val_accuracies)
+    print('Average val. accuracies:', np.mean(val_accuracies))
+    print('Major accuracy:', accuracy_metric(ytr, val_predictions))
+
+        
+    """Now train the final model on the entire train data"""
+
+
     """Training the model"""
     ws, losses, means, stds, preds = train_model(ytr, xtr)
     print('accuracy:', accuracy_metric(ytr, preds))
-    sumt = 0
-    for l in losses:
-        sumt += sum(l)
-    print('Loss is:', sumt)
+    
+    print('Loss is:', add_losses(losses))
 
     """Load the test set"""
     _, xte, test_ids = load_csv_data(te_path)

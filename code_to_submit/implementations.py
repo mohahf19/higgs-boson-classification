@@ -125,7 +125,7 @@ def logistic_regression(y, tx, initial_w, max_iters, gamma, verbose = False):
         loss, grad = calculate_loss_nll(y, tx, w), calculate_gradient_nll(y, tx, w)
         # update w by gradient
         w = w - gamma * grad
-        if verbose and (iter % 100 == 0):
+        if verbose and (iter % 1000 == 0):
             print("Current iteration={i}, loss={l}".format(i=iter, l=loss))
     return w, loss
 

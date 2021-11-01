@@ -268,7 +268,6 @@ def train_model(y, xtr, feature_augmentation = True):
     mass_id = 1
 
     # Split the data based on the median of DER_mass_transverse_met_lep
-    #split_limit = np.median(xtr[:, mass_id])
     split_limit = 28
     first_split = xtr[:, mass_id] > split_limit
     second_split = xtr[:, mass_id] <= split_limit

@@ -2,7 +2,7 @@
 
 Find Higgs boson decay events in simulated ATLAS collision data, using only NumPy: no scikit-learn, no deep learning.
 
-This was project 1 of EPFL's Machine Learning course (CS-433), fall 2021, by Mohamad Fakhouri, Oisin Mangan and Nada Ghamdi. <!-- check names and spelling with your teammates -->
+This was project 1 of EPFL's Machine Learning course (CS-433), fall 2021, by Mohamad Fakhouri, [@Oisin-M](https://github.com/Oisin-M) and [@NadaKhaled13](https://github.com/NadaKhaled13). <!-- replace the handles with full names if the teammates agree -->
 
 ## Results
 

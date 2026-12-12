@@ -13,7 +13,7 @@ This was project 1 of EPFL's Machine Learning course (CS-433), fall 2021, by Nad
 | Logistic regression with feature augmentation | 83.4% | 83.5% |
 | **8 split models with feature augmentation (final)** | **83.6%** | **83.9%** |
 
-Both of our models placed in the top 25 on the course's AIcrowd leaderboard.
+Both of our models placed in the top 5% on the course's AIcrowd leaderboard.
 
 ## How it works
 

@@ -2,24 +2,25 @@
 
 Find Higgs boson decay events in simulated ATLAS collision data, using only NumPy: no scikit-learn, no deep learning.
 
-This was project 1 of EPFL's Machine Learning course (CS-433), fall 2021, by Mohamad Fakhouri, [@Oisin-M](https://github.com/Oisin-M) and [@NadaKhaled13](https://github.com/NadaKhaled13). <!-- replace the handles with full names if the teammates agree -->
+This was project 1 of EPFL's Machine Learning course (CS-433), fall 2021, by Nada Alghamdi ([@NadaKhaled13](https://github.com/NadaKhaled13)), Oisín Morrison ([@Oisin-M](https://github.com/Oisin-M)) and Mohamad Fakhouri.
 
 ## Results
 
-| Model | 4-fold validation accuracy |
-|---|---|
-| One logistic regression on all features | 75.0% |
-| Feature selection model | 74.4% |
-| **8 split models with feature augmentation (final)** | **83.4%** |
+| Model | 4-fold validation accuracy | Test accuracy (AIcrowd) |
+|---|---|---|
+| Logistic regression, no feature augmentation | 75.0% | 75.1% |
+| Feature selection model | 74.4% | 82.3% |
+| Logistic regression with feature augmentation | 83.4% | 83.5% |
+| **8 split models with feature augmentation (final)** | **83.6%** | **83.9%** |
 
-<!-- add the leaderboard score of the final submission, from the report -->
+Both of our models placed in the top 25 on the course's AIcrowd leaderboard.
 
 ## How it works
 
-1. **Impute** missing values (`-999`) with the training median.
-2. **Split** the data into 8 groups by `PRI_jet_num` (0 to 3) and by whether the Higgs mass estimate is defined. Each group has its own set of valid features, so each gets its own model.
-3. **Augment** the features of each group with polynomial terms up to degree 3, sine and cosine terms, and log terms, then standardize them.
-4. **Train** a regularized logistic regression per group with gradient descent, written from scratch in `implementations.py`.
+1. **Impute** missing values (`-999`) with the training median, then standardize each feature.
+2. **Split** the data into 8 groups: first on `DER_mass_transverse_met_lep` (at 28, close to its median), then on each value of `PRI_jet_num` (0 to 3). Each group gets its own model.
+3. **Augment** the features of each group with polynomials and sines and cosines up to degree 3, logarithms and pairwise products (697 features in total).
+4. **Train** a logistic regression per group with full-batch gradient descent, written from scratch in `implementations.py`.
 
 ![Effect of L1 and L2 regularization on the weights](notebooks/figs/l1_vs_l2_weights.jpg)
 

@@ -134,3 +134,6 @@ data/*.csv
 #DS_Store
 .DS_Store
 workspace.code-workspace
+# Challenge data and generated submissions
+data/*.csv
+*/submissions/*.csv
